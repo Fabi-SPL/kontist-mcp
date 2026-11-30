@@ -121,38 +121,81 @@ export async function listTransactions(opts: {
       }
     }
   `
-  const result = await rawQuery<{
-    viewer: {
-      mainAccount: {
-        transactions: {
-          edges: Array<{ cursor: string; node: Transaction }>
-          pageInfo: { hasNextPage: boolean; endCursor: string | null }
+  const fetchPage = async (first: number, after?: string) =>
+    (
+      await rawQuery<{
+        viewer: {
+          mainAccount: {
+            transactions: {
+              edges: Array<{ cursor: string; node: Transaction }>
+              pageInfo: { hasNextPage: boolean; endCursor: string | null }
+            }
+          }
+        }
+      }>(query, { first, after })
+    ).viewer.mainAccount.transactions
+
+  // Client-side filter (Kontist may not support all filter combinations server-side).
+  // bookingDate is a DateTime, so only its first ten characters are compared with a day.
+  const f = opts.filter ?? {}
+  const day = (t: Transaction) => (t.bookingDate ?? '').slice(0, 10)
+  const matches = (t: Transaction) =>
+    (f.from === undefined || day(t) >= f.from) &&
+    (f.to === undefined || day(t) <= f.to) &&
+    (f.minAmount === undefined || t.amount >= Math.round(f.minAmount * 100)) &&
+    (f.maxAmount === undefined || t.amount <= Math.round(f.maxAmount * 100))
+  const filtered = Object.values(f).some((v) => v !== undefined)
+  const want = opts.limit ?? 50
+
+  // A filtered call pages until the range is covered, the limit is met or MAX_SCAN rows
+  // were read; an unfiltered call reads one page, as before.
+  const txs: Transaction[] = []
+  let after = opts.cursor
+  let lastCursor: string | null = null
+  let scanned = 0
+  let newestFirst = true
+  let prevDay: string | null = null
+  let stop: 'limit' | 'range' | 'end' | 'scan_limit' | 'page' = 'end'
+  outer: while (true) {
+    const page = await fetchPage(filtered ? PAGE_SIZE : Math.min(want, PAGE_SIZE), after)
+    for (const e of page.edges) {
+      scanned++
+      lastCursor = e.cursor
+      const d = day(e.node)
+      if (prevDay !== null && d > prevDay) newestFirst = false
+      prevDay = d
+      // Rows come newest first so far and this one is older than the range: nothing after it fits.
+      if (newestFirst && f.from !== undefined && d !== '' && d < f.from) {
+        stop = 'range'
+        break outer
+      }
+      if (matches(e.node)) {
+        txs.push(e.node)
+        if (txs.length >= want) {
+          stop = 'limit'
+          break outer
         }
       }
     }
-  }>(query, {
-    first: opts.limit ?? 50,
-    after: opts.cursor,
-  })
-
-  let txs = result.viewer.mainAccount.transactions.edges.map((e) => e.node)
-
-  // Client-side filter (Kontist may not support all filter combinations server-side)
-  if (opts.filter) {
-    if (opts.filter.from) txs = txs.filter((t) => (t.bookingDate ?? '') >= opts.filter!.from!)
-    if (opts.filter.to) txs = txs.filter((t) => (t.bookingDate ?? '') <= opts.filter!.to!)
-    if (opts.filter.minAmount !== undefined)
-      txs = txs.filter((t) => t.amount >= (opts.filter!.minAmount! * 100))
-    if (opts.filter.maxAmount !== undefined)
-      txs = txs.filter((t) => t.amount <= (opts.filter!.maxAmount! * 100))
+    after = page.pageInfo.endCursor ?? undefined
+    if (!page.pageInfo.hasNextPage || !after) { stop = 'end'; break }
+    if (!filtered) { stop = 'page'; break }
+    if (scanned >= MAX_SCAN) { stop = 'scan_limit'; break }
   }
 
+  const hasNext = stop === 'limit' || stop === 'page' || stop === 'scan_limit'
   return {
     transactions: txs,
-    has_next: result.viewer.mainAccount.transactions.pageInfo.hasNextPage,
-    next_cursor: result.viewer.mainAccount.transactions.pageInfo.endCursor,
+    has_next: hasNext,
+    next_cursor: hasNext ? lastCursor : null,
+    scanned,
+    scan_limit_reached: stop === 'scan_limit',
   }
 }
+
+const PAGE_SIZE = 200
+/** The most rows one filtered call reads before it stops and says the range is not covered. */
+export const MAX_SCAN = 5000
 
 export async function getTransaction(id: string) {
   const query = /* GraphQL */ `

@@ -28,6 +28,7 @@ import {
   CallToolRequestSchema,
   ListToolsRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js'
+import { z } from 'zod'
 import { whoAmI } from './auth.js'
 import {
   getBalance,
@@ -35,7 +36,47 @@ import {
   getTransaction,
   getTaxReserves,
   annotateTransaction,
+  MAX_SCAN,
 } from './queries.js'
+
+// ─────────────────────────────────────────────────────────────────────
+// Tool input validation: a malformed argument fails here, before any query goes out
+// ─────────────────────────────────────────────────────────────────────
+
+const isoDay = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, 'use YYYY-MM-DD')
+  .refine((s) => {
+    const d = new Date(s + 'T00:00:00Z')
+    return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s)
+  }, 'not a calendar day')
+  .optional()
+const fromNotAfterTo = (a: { from?: string; to?: string }) => !a.from || !a.to || a.from <= a.to
+const RangeArgs = z
+  .object({ from: isoDay, to: isoDay })
+  .refine(fromNotAfterTo, 'from must be on or before to')
+const ListArgs = z
+  .object({
+    limit: z.number().int().min(1).optional(),
+    cursor: z.string().min(1).optional(),
+    from: isoDay,
+    to: isoDay,
+    min_amount: z.number().finite().optional(),
+    max_amount: z.number().finite().optional(),
+  })
+  .refine(fromNotAfterTo, 'from must be on or before to')
+const IdArgs = z.object({ id: z.string().min(1) })
+const AnnotateArgs = z.object({ id: z.string().min(1), note: z.string() })
+
+function parseArgs<T extends z.ZodTypeAny>(tool: string, schema: T, args: unknown): z.infer<T> {
+  const r = schema.safeParse(args ?? {})
+  if (r.success) return r.data
+  const why = r.error.issues.map((i) => `${i.path.join('.') || 'arguments'}: ${i.message}`).join('; ')
+  throw new Error(`invalid arguments for ${tool}: ${why}`)
+}
+
+const scanWarning = (from: string) =>
+  `stopped after reading ${MAX_SCAN} transactions before reaching ${from}; these rows and totals cover only what was read, so narrow the range`
 
 const server = new Server(
   {
@@ -150,14 +191,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       }
 
       case 'kontist_list_transactions': {
-        const a = (args ?? {}) as {
-          limit?: number
-          cursor?: string
-          from?: string
-          to?: string
-          min_amount?: number
-          max_amount?: number
-        }
+        const a = parseArgs(name, ListArgs, args)
         const result = await listTransactions({
           limit: Math.min(a.limit ?? 50, 200),
           cursor: a.cursor,
@@ -178,12 +212,13 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
           has_next: result.has_next,
           next_cursor: result.next_cursor,
           count: result.transactions.length,
+          ...(result.scan_limit_reached ? { warning: scanWarning(a.from ?? 'the start') } : {}),
         }
         return wrapJson(formatted)
       }
 
       case 'kontist_get_transaction': {
-        const a = args as { id: string }
+        const a = parseArgs(name, IdArgs, args)
         const tx = await getTransaction(a.id)
         return wrapJson({
           ...tx.viewer.mainAccount.transaction,
@@ -205,20 +240,21 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       }
 
       case 'kontist_annotate_transaction': {
-        const a = args as { id: string; note: string }
+        const a = parseArgs(name, AnnotateArgs, args)
         const result = await annotateTransaction(a.id, a.note)
         return wrapJson(result.updateTransaction)
       }
 
       case 'kontist_summarize': {
-        const a = (args ?? {}) as { from?: string; to?: string }
+        const a = parseArgs(name, RangeArgs, args)
         const to = a.to ?? new Date().toISOString().slice(0, 10)
         const from =
           a.from ??
           new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+        if (from > to) throw new Error(`invalid arguments for ${name}: from ${from} is after to ${to}`)
 
-        const { transactions } = await listTransactions({
-          limit: 200,
+        const { transactions, scan_limit_reached } = await listTransactions({
+          limit: Infinity,
           filter: { from, to },
         })
 
@@ -248,6 +284,8 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
 
         return wrapJson({
           period: { from, to },
+          complete: !scan_limit_reached,
+          ...(scan_limit_reached ? { warning: scanWarning(from) } : {}),
           totals: {
             inflow_eur: inflow,
             outflow_eur: outflow,

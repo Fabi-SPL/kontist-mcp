@@ -13,7 +13,8 @@
     "dev": "tsx src/index.ts",
     "setup": "tsx src/setup-oauth.ts",
     "test:auth": "tsx src/test-auth.ts",
-    "test:balance": "tsx src/test-balance.ts"
+    "test:balance": "tsx src/test-balance.ts",
+    "test": "tsc && node --test test/range-and-input.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.0.4",
