@@ -82,6 +82,12 @@ token is only issued after an MFA push is confirmed on the phone.
 - **Single account, bounded reads.** No multi-account handling. A date filter pages through at
   most 5000 transactions per call; a longer range comes back with `complete: false` and a warning.
 
+## Built by Keled
+
+kontist-mcp is built and maintained by Keled, a studio for software and AI engineering in Germany. It is our own open source work, not a client's.
+
+Write to hello@keled.de, or read what we build at [keled.de/services](https://keled.de/services).
+
 ## License
 
 Apache 2.0. See `LICENSE` and `NOTICE`.
