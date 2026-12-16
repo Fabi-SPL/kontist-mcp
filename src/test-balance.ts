@@ -16,7 +16,6 @@ async function main() {
     console.log(`  ${t.bookingDate ?? '?'.padEnd(10)} ${(t.amount / 100).toFixed(2).padStart(10)} EUR  ${t.name ?? '<no name>'}`)
   }
 
-  console.log('\n--- Tax reserves ---')
 }
 
 main().catch((err) => {
