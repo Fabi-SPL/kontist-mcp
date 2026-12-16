@@ -21,7 +21,7 @@ import http from 'node:http'
 import { exec } from 'node:child_process'
 import { Client } from 'kontist'
 
-const SCOPES = ['transactions', 'transfers', 'accounts', 'offline']
+const SCOPES = ['transactions', 'accounts', 'offline']
 
 const PORT = Number(process.env.OAUTH_CALLBACK_PORT ?? 8765)
 const REDIRECT = `http://localhost:${PORT}/callback`

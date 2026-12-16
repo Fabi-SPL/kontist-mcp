@@ -1,15 +1,15 @@
 # kontist-mcp
 
 An OAuth2 client and a typed GraphQL layer over [Kontist](https://kontist.com) business banking,
-exposed over the Model Context Protocol so balances, transactions and tax reserves can be read and
+exposed over the Model Context Protocol so balances and transactions can be read and
 annotated from a tool client instead of the web app.
 
 ## Why it exists
 
-Kontist is a German business account aimed at freelancers, and it keeps two things most banks do
-not expose usefully: automatic VAT and income-tax reserve sub-accounts, and a per-transaction
-annotation field used for bookkeeping. Both matter at Steuererklärung time and both are tedious to
-work with by hand.
+Kontist is a German business account aimed at freelancers, and it keeps a per-transaction note
+field (`personalNote`) used for bookkeeping, which matters at Steuererklärung time and is tedious to
+fill by hand. The Kontist app also keeps VAT and income-tax reserves, but the schema Kontist
+publishes for its API has no field for their balances, so this server does not read them.
 
 The interesting part is the auth chain rather than the queries. Kontist gates its long-lived
 refresh token behind an interactive consent plus an MFA push confirmed on the phone, so the token
@@ -20,12 +20,11 @@ worth persisting. Everything after that is token exchange, caching and expiry ha
 
 | Tool | Does |
 |---|---|
-| `kontist_whoami` | Whether an access token is held and when it expires, the auth smoke test |
+| `kontist_whoami` | Asks Kontist who is signed in (name, email, IBAN), so a refused sign in comes back as an error; the auth smoke test |
 | `kontist_get_balance` | Current balance |
 | `kontist_list_transactions` | Transactions, filtered by date range and amount, paged until the range is covered |
 | `kontist_get_transaction` | One transaction in full |
-| `kontist_get_tax_reserves` | VAT and income-tax reserve sub-account balances |
-| `kontist_annotate_transaction` | Write the bookkeeping note back onto a transaction |
+| `kontist_annotate_transaction` | Write the bookkeeping note (`personalNote`) back onto a transaction |
 | `kontist_summarize` | Inflows, outflows, top counterparties and category totals over a range, marked incomplete when the range is too long to read in one call |
 
 Every tool input is validated with a `zod` schema before a query goes out, so a malformed date range
@@ -74,10 +73,12 @@ token is only issued after an MFA push is confirmed on the phone.
   exposed, even though the API supports them and the `transfers` scope exists, because an agent
   that can move money is a bad idea.
 - **Checked live only at the sign in.** The OAuth2 flow has run against the live account. The
-  tools are tested offline against a stand-in endpoint, not yet against live data, so expect
-  schema drift in the transaction fields.
-- **One offline test.** `npm test` runs the built server against a stand-in GraphQL endpoint on
-  127.0.0.1: date ranges older than the newest page, the input checks, and no call to Kontist or
+  tools are tested offline, not against live data: `npm test` checks every query against the
+  schema Kontist publishes in its own SDK (the `kontist` package on npm).
+- **Offline tests.** `test/schema.test.mjs` rebuilds the GraphQL schema from the types Kontist ships
+  in its SDK and fails when any tool sends a query that schema refuses, sends no query at all, or
+  answers a refused sign in (401) with anything but an error. `test/range-and-input.test.mjs` runs
+  the built server against a stand-in GraphQL endpoint on 127.0.0.1: date ranges older than the newest page, the input checks, and no call to Kontist or
   its token endpoint. Beyond that, two smoke scripts, `test:auth` and `test:balance`.
 - **Single account, bounded reads.** No multi-account handling. A date filter pages through at
   most 5000 transactions per call; a longer range comes back with `complete: false` and a warning.
