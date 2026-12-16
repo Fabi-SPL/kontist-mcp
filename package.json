@@ -1,6 +1,6 @@
 {
   "name": "kontist-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OAuth2 client and typed GraphQL layer over the Kontist business banking API, exposed over the Model Context Protocol.",
   "type": "module",
   "private": true,
@@ -14,7 +14,7 @@
     "setup": "tsx src/setup-oauth.ts",
     "test:auth": "tsx src/test-auth.ts",
     "test:balance": "tsx src/test-balance.ts",
-    "test": "tsc && node --test test/range-and-input.test.mjs"
+    "test": "tsc && node --test test/range-and-input.test.mjs test/schema.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",

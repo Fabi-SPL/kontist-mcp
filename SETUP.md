@@ -20,7 +20,7 @@ After your Kontist account is open (post-Gewerbeanmeldung):
 3. **Register a new OAuth application:**
    - Name: `kontist-mcp` (any name works, it is only shown on the consent screen)
    - Redirect URI: `http://localhost:8765/callback` (for one-time setup)
-   - Scopes: `accounts`, `transactions`, `transfers` (read-only is fine for v1)
+   - Scopes: `accounts`, `transactions` (no `transfers`: no tool moves money)
 4. Copy the **Client ID** and **Client Secret**
 
 ## 3. One-time OAuth flow to get refresh token
@@ -44,7 +44,7 @@ because the refresh token is only issued after that push is approved.
 
 1. Open this URL, substituting your client id:
    ```
-   https://api.kontist.com/api/oauth/authorize?response_type=code&client_id=CLIENT_ID&redirect_uri=http://localhost:8765/callback&scope=transactions+accounts+transfers
+   https://api.kontist.com/api/oauth/authorize?response_type=code&client_id=CLIENT_ID&redirect_uri=http://localhost:8765/callback&scope=transactions+accounts
    ```
 2. Log in and approve.
 3. You land on `http://localhost:8765/callback?code=XXX`. Copy the `code` param.
@@ -81,7 +81,7 @@ Expected output: token info + your viewer details (name, email, IBAN).
 npm run test:balance
 ```
 
-Expected output: current balance, last 5 transactions, tax reserve balances (or null if not enabled).
+Expected output: current balance and the last 5 transactions.
 
 ## 6. Build for production
 
@@ -128,8 +128,7 @@ end.
 | `kontist_get_balance` | Current balance + IBAN |
 | `kontist_list_transactions` | Recent transactions with filters |
 | `kontist_get_transaction` | Single transaction by ID |
-| `kontist_get_tax_reserves` | VAT + income tax sub-account balances |
-| `kontist_annotate_transaction` | Add note to transaction |
+| `kontist_annotate_transaction` | Write the personal note on a transaction |
 | `kontist_summarize` | Period summary (inflows, outflows, top counterparties, categories) |
 
 ---
@@ -139,8 +138,6 @@ end.
 **`token refresh failed (401)`.** The refresh token expired or was revoked. Redo step 3.
 
 **`No mainAccount`.** The `viewer.mainAccount` field differs between the Solo and Premium plans. Run a raw introspection query and adjust `queries.ts`.
-
-**`Tax reserves all null`.** Expected if you are Kleinunternehmer, so no VAT, or if the auto-reserve toggle is off. It lives in the Kontist app under Settings, then Tax.
 
 **Schema mismatches.** Kontist's GraphQL schema moves. Run an introspection query and update the field names in `queries.ts` to match:
 
@@ -159,4 +156,4 @@ curl -X POST https://api.kontist.com/api/graphql \
   reference, so the counterparty could be resolved automatically instead of annotated by hand.
 - **Outflow alerting.** A daily digest when anything above a threshold leaves the account.
 - **Monthly reserve report.** Projected EÜR row totals, formatted for ELSTER prep.
-- **Privatentnahme suggestions.** Derived from the tax reserve balance and remaining runway.
+- **Privatentnahme suggestions.** Derived from the account balance and remaining runway.

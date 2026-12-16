@@ -3,7 +3,7 @@
  *   npm run test:balance
  */
 import './load-env.js'
-import { getBalance, listTransactions, getTaxReserves } from './queries.js'
+import { getBalance, listTransactions } from './queries.js'
 
 async function main() {
   console.log('--- Balance ---')
@@ -16,9 +16,6 @@ async function main() {
     console.log(`  ${t.bookingDate ?? '?'.padEnd(10)} ${(t.amount / 100).toFixed(2).padStart(10)} EUR  ${t.name ?? '<no name>'}`)
   }
 
-  console.log('\n--- Tax reserves ---')
-  const r = await getTaxReserves()
-  console.log(JSON.stringify(r, null, 2))
 }
 
 main().catch((err) => {

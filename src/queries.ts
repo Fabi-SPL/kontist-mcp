@@ -36,14 +36,6 @@ export const AccountSchema = z.object({
 })
 export type Account = z.infer<typeof AccountSchema>
 
-export const TaxReserveSchema = z.object({
-  vatBalance: z.number().nullable(), // cents
-  incomeTaxBalance: z.number().nullable(), // cents
-  vatRate: z.number().nullable(), // e.g. 0.19
-  incomeTaxRate: z.number().nullable(), // e.g. 0.25
-})
-export type TaxReserve = z.infer<typeof TaxReserveSchema>
-
 // ─────────────────────────────────────────────────────────────────────
 // Queries
 // ─────────────────────────────────────────────────────────────────────
@@ -224,55 +216,17 @@ export async function getTransaction(id: string) {
 }
 
 /**
- * Tax reserve sub-account balances.
- * Schema field names may differ — verify against live introspection.
- */
-export async function getTaxReserves(): Promise<TaxReserve> {
-  const query = /* GraphQL */ `
-    query TaxReserves {
-      viewer {
-        taxReserve {
-          vatBalance
-          incomeTaxBalance
-          vatRate
-          incomeTaxRate
-        }
-      }
-    }
-  `
-  try {
-    const result = await rawQuery<{ viewer: { taxReserve: TaxReserve | null } }>(query)
-    return (
-      result.viewer.taxReserve ?? {
-        vatBalance: null,
-        incomeTaxBalance: null,
-        vatRate: null,
-        incomeTaxRate: null,
-      }
-    )
-  } catch {
-    // Field may not exist on free plan or for Kleinunternehmer accounts — return null shape
-    return {
-      vatBalance: null,
-      incomeTaxBalance: null,
-      vatRate: null,
-      incomeTaxRate: null,
-    }
-  }
-}
-
-/**
- * Categorize / annotate a transaction.
+ * Write the personal note on a transaction (Kontist's `personalNote` field).
  * Useful for bookkeeping: tag a Stripe payout with the invoices it settles.
  */
 export async function annotateTransaction(id: string, note: string) {
   const mutation = /* GraphQL */ `
-    mutation UpdateTransaction($id: ID!, $note: String) {
-      updateTransaction(id: $id, note: $note) {
+    mutation UpdateTransaction($id: String!, $personalNote: String) {
+      updateTransaction(id: $id, personalNote: $personalNote) {
         id
-        note
+        personalNote
       }
     }
   `
-  return rawQuery<{ updateTransaction: { id: string; note: string } }>(mutation, { id, note })
+  return rawQuery<{ updateTransaction: { id: string; personalNote: string | null } }>(mutation, { id, personalNote: note })
 }

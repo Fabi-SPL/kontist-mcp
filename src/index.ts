@@ -9,7 +9,6 @@
  *   - kontist_get_balance       — current balance + IBAN
  *   - kontist_list_transactions — list recent transactions with filters
  *   - kontist_get_transaction   — single transaction by ID
- *   - kontist_get_tax_reserves  — VAT + income tax sub-account balances
  *   - kontist_annotate_transaction — add a note to a transaction
  *   - kontist_summarize         — high-level financial summary for date range
  *
@@ -34,7 +33,7 @@ import {
   getBalance,
   listTransactions,
   getTransaction,
-  getTaxReserves,
+  getMe,
   annotateTransaction,
   MAX_SCAN,
 } from './queries.js'
@@ -137,15 +136,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
       },
     },
     {
-      name: 'kontist_get_tax_reserves',
-      description:
-        'Get current balances of the Kontist VAT and income tax reserve sub-accounts. Returns null fields if not enabled or if Kleinunternehmer (no VAT).',
-      inputSchema: { type: 'object', properties: {}, required: [] },
-    },
-    {
       name: 'kontist_annotate_transaction',
       description:
-        'Add a note/annotation to a transaction. Useful for tagging Stripe payouts with the originating customer or invoice.',
+        'Write the personal note on a transaction (Kontist field personalNote). Useful for tagging Stripe payouts with the originating customer or invoice.',
       inputSchema: {
         type: 'object',
         properties: {
@@ -181,8 +174,16 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   try {
     switch (name) {
       case 'kontist_whoami': {
+        // A held token is not a working sign in: ask Kontist who we are, so a refused sign in is an error.
         const auth = await whoAmI()
-        return wrapJson(auth)
+        const me = await getMe()
+        return wrapJson({
+          signed_in: true,
+          expires_at: auth.expires_at,
+          name: `${me.viewer.firstName} ${me.viewer.lastName}`.trim(),
+          email: me.viewer.email,
+          iban: me.viewer.mainAccount?.iban ?? null,
+        })
       }
 
       case 'kontist_get_balance': {
@@ -223,19 +224,6 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
         return wrapJson({
           ...tx.viewer.mainAccount.transaction,
           amount_eur: tx.viewer.mainAccount.transaction.amount / 100,
-        })
-      }
-
-      case 'kontist_get_tax_reserves': {
-        const r = await getTaxReserves()
-        return wrapJson({
-          vat_balance_eur: r.vatBalance != null ? r.vatBalance / 100 : null,
-          income_tax_balance_eur: r.incomeTaxBalance != null ? r.incomeTaxBalance / 100 : null,
-          vat_rate: r.vatRate,
-          income_tax_rate: r.incomeTaxRate,
-          note: r.vatBalance == null && r.incomeTaxBalance == null
-            ? 'Tax reserves not configured (or Kleinunternehmer = VAT exempt). Toggle in Kontist app.'
-            : null,
         })
       }
 
