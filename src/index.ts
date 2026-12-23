@@ -14,7 +14,7 @@
  *
  * Setup:
  *   1. cp .env.example .env
- *   2. Fill in credentials (see SETUP.md once written)
+ *   2. Fill in credentials (see SETUP.md)
  *   3. npm install && npm run build
  *   4. Add to claude config (mcp.json):
  *        { "kontist": { "command": "node", "args": ["/absolute/path/to/kontist-mcp/dist/index.js"] } }
@@ -80,7 +80,7 @@ const scanWarning = (from: string) =>
 const server = new Server(
   {
     name: 'kontist-mcp',
-    version: '0.1.0',
+    version: '0.2.0', // same as package.json; test/range-and-input.test.mjs fails when they differ
   },
   {
     capabilities: {

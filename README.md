@@ -50,7 +50,7 @@ that refresh token goes in `.env`. Access tokens are fetched on demand, cached i
 ```bash
 npm install
 cp .env.example .env        # client id, client secret
-npm run setup               # one-time OAuth consent, writes the refresh token
+npm run setup               # one-time OAuth consent, prints the refresh token to paste into .env
 npm run test:auth           # confirms the token works
 npm run build
 npm test                    # offline: builds, then runs the server against a stand-in endpoint

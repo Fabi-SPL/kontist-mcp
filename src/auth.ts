@@ -47,8 +47,8 @@ function saveDiskCache(tok: CachedToken) {
 }
 
 /**
- * Exchange refresh token for fresh access token.
- * Uses Resource Owner Password Credentials grant variant — Kontist's documented flow.
+ * Exchange the stored refresh token for a fresh access token (OAuth2 `refresh_token` grant).
+ * No password is ever read or sent: the user signs in once, in the browser, during `npm run setup`.
  */
 async function refreshAccessToken(): Promise<CachedToken> {
   const clientId = process.env.KONTIST_CLIENT_ID
