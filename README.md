@@ -87,6 +87,8 @@ token is only issued after an MFA push is confirmed on the phone.
 
 kontist-mcp is built and maintained by Keled, a studio for software and AI engineering in Germany. It is our own open source work, not a client's.
 
+Not affiliated with or endorsed by Kontist or Shine Germany GmbH.
+
 Write to hello@keled.de, or read what we build at [keled.de/services](https://keled.de/services).
 
 ## License
