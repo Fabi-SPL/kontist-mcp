@@ -20,7 +20,7 @@ After your Kontist account is open (post-Gewerbeanmeldung):
 3. **Register a new OAuth application:**
    - Name: `kontist-mcp` (any name works, it is only shown on the consent screen)
    - Redirect URI: `http://localhost:8765/callback` (for one-time setup)
-   - Scopes: `accounts`, `transactions` (no `transfers`: no tool moves money)
+   - Scopes: `accounts`, `transactions`, `offline` (needed for the refresh token; no `transfers`: no tool moves money)
 4. Copy the **Client ID** and **Client Secret**
 
 ## 3. One-time OAuth flow to get refresh token
@@ -28,8 +28,13 @@ After your Kontist account is open (post-Gewerbeanmeldung):
 Kontist issues a long-lived refresh token through a one-time interactive consent. Only that token
 goes in `.env`. Access tokens are exchanged and cached automatically after that.
 
-**Option A, the helper script.** Put `KONTIST_CLIENT_ID` and `KONTIST_CLIENT_SECRET` in `.env`
-first, then:
+Create `.env` and put in `KONTIST_CLIENT_ID` and `KONTIST_CLIENT_SECRET`:
+
+```bash
+cp .env.example .env
+```
+
+Then run the helper script:
 
 ```bash
 npm run setup
@@ -37,36 +42,18 @@ npm run setup
 
 It starts a local server on `:8765`, opens the browser at the authorize URL, captures the callback
 code, exchanges it, waits for the MFA push to be confirmed on the Kontist mobile app, then prints
-the confirmed refresh token to paste into `.env`. The mobile app has to be installed and logged in,
-because the refresh token is only issued after that push is approved.
+the confirmed refresh token. The mobile app has to be installed and logged in, because the refresh
+token is only issued after that push is approved.
 
-**Option B, by hand.** Useful if the callback port is blocked or the browser handoff fails.
+If the browser does not open, visit the URL the script prints. If port 8765 is taken, set
+`OAUTH_CALLBACK_PORT` in `.env` and register the same port in the redirect URI of step 2.
 
-1. Open this URL, substituting your client id:
-   ```
-   https://api.kontist.com/api/oauth/authorize?response_type=code&client_id=CLIENT_ID&redirect_uri=http://localhost:8765/callback&scope=transactions+accounts
-   ```
-2. Log in and approve.
-3. You land on `http://localhost:8765/callback?code=XXX`. Copy the `code` param.
-4. Exchange it:
-   ```bash
-   curl -X POST https://api.kontist.com/api/oauth/token \
-     -d grant_type=authorization_code \
-     -d code=XXX \
-     -d client_id=CLIENT_ID \
-     -d client_secret=CLIENT_SECRET \
-     -d redirect_uri=http://localhost:8765/callback
-   ```
-5. The response carries `refresh_token`.
+## 4. Add the refresh token to `.env`
 
-## 4. Fill in `.env`
+Paste the line the script printed over the empty one:
 
 ```bash
-cp .env.example .env
-# Edit .env and paste:
-#   KONTIST_CLIENT_ID=...
-#   KONTIST_CLIENT_SECRET=...
-#   KONTIST_REFRESH_TOKEN=...
+KONTIST_REFRESH_TOKEN=...
 ```
 
 ## 5. Smoke test
@@ -100,16 +87,14 @@ Add it to your MCP client's config:
   "mcpServers": {
     "kontist": {
       "command": "node",
-      "args": ["/absolute/path/to/kontist-mcp/dist/index.js"],
-      "env": {
-        "KONTIST_CLIENT_ID": "${KONTIST_CLIENT_ID}",
-        "KONTIST_CLIENT_SECRET": "${KONTIST_CLIENT_SECRET}",
-        "KONTIST_REFRESH_TOKEN": "${KONTIST_REFRESH_TOKEN}"
-      }
+      "args": ["/absolute/path/to/kontist-mcp/dist/index.js"]
     }
   }
 }
 ```
+
+The server reads the credentials from `.env` in its own folder, so none go in here. A value set here
+wins over `.env`.
 
 Restart the client. The `kontist_*` tools should appear in its tool list.
 

@@ -5,7 +5,7 @@
  *   1. One-time interactive setup (`npm run setup`) gets a refresh token
  *   2. Refresh token is stored in .env as KONTIST_REFRESH_TOKEN
  *   3. On every MCP request, we exchange refresh → access token (if cached one expired)
- *   4. Access tokens are cached in-memory for their lifetime (~5 min)
+ *   4. Access tokens are cached in memory and in .tokens-cache.json until they expire
  */
 
 import './load-env.js'
