@@ -50,7 +50,7 @@ that refresh token goes in `.env`. Access tokens are fetched on demand, cached i
 ```bash
 npm install
 cp .env.example .env        # client id, client secret
-npm run setup               # one-time OAuth consent, writes the refresh token
+npm run setup               # one-time OAuth consent, prints the refresh token to paste into .env
 npm run test:auth           # confirms the token works
 npm run build
 npm test                    # offline: builds, then runs the server against a stand-in endpoint
@@ -86,6 +86,8 @@ token is only issued after an MFA push is confirmed on the phone.
 ## Built by Keled
 
 kontist-mcp is built and maintained by Keled, a studio for software and AI engineering in Germany. It is our own open source work, not a client's.
+
+Not affiliated with or endorsed by Kontist or Shine Germany GmbH.
 
 Write to hello@keled.de, or read what we build at [keled.de/services](https://keled.de/services).
 
