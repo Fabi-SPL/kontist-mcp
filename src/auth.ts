@@ -5,7 +5,7 @@
  *   1. One-time interactive setup (`npm run setup`) gets a refresh token
  *   2. Refresh token is stored in .env as KONTIST_REFRESH_TOKEN
  *   3. On every MCP request, we exchange refresh → access token (if cached one expired)
- *   4. Access tokens are cached in-memory for their lifetime (~5 min)
+ *   4. Access tokens are cached in memory and in .tokens-cache.json until they expire
  */
 
 import './load-env.js'
@@ -47,8 +47,8 @@ function saveDiskCache(tok: CachedToken) {
 }
 
 /**
- * Exchange refresh token for fresh access token.
- * Uses Resource Owner Password Credentials grant variant — Kontist's documented flow.
+ * Exchange the stored refresh token for a fresh access token (OAuth2 `refresh_token` grant).
+ * No password is ever read or sent: the user signs in once, in the browser, during `npm run setup`.
  */
 async function refreshAccessToken(): Promise<CachedToken> {
   const clientId = process.env.KONTIST_CLIENT_ID

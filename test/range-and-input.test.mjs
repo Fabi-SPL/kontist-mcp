@@ -85,7 +85,7 @@ async function startServer(name, txs) {
     const n = ++id; waiters.set(n, r)
     child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: n, method, params }) + '\n')
   })
-  await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '0' } })
+  const hello = await rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'test', version: '0' } })
   child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n')
   const call = async (name, args) => {
     const before = stand.counts.graphql
@@ -97,7 +97,7 @@ async function startServer(name, txs) {
   }
   const exited = new Promise((r) => child.once('exit', r))
   // Windows will not remove a folder a running process still sits in, so wait for the exit.
-  return { call, counts: stand.counts, async close() { child.kill(); await exited; stand.srv.close() } }
+  return { call, serverInfo: hello.result.serverInfo, counts: stand.counts, async close() { child.kill(); await exited; stand.srv.close() } }
 }
 
 let small, big
@@ -112,6 +112,11 @@ after(async () => {
 })
 
 const totals = (r) => r.json?.totals ?? {}
+
+test('the server reports the version in package.json', () => {
+  const { version } = JSON.parse(fs.readFileSync(path.join(target, 'package.json'), 'utf8'))
+  assert.equal(small.serverInfo.version, version)
+})
 
 test('control: a list from a date inside the newest page', async () => {
   const r = await small.call('kontist_list_transactions', { from: '2026-11-20' })

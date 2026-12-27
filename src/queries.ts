@@ -1,9 +1,9 @@
 /**
  * Typed query helpers for Kontist GraphQL.
  *
- * NOTE: Schema is approximate based on Kontist's public docs. Some fields will need
- * verification once we have real credentials and can introspect the live schema.
- * Run `npm run dev` once authenticated and inspect — adjust field names as needed.
+ * Every query is checked against the schema Kontist publishes in its own SDK (the `kontist`
+ * package on npm) by test/schema.test.mjs. That check is offline: the queries have not run
+ * against live account data yet.
  */
 
 import { z } from 'zod'
