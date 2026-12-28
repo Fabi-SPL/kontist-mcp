@@ -14,7 +14,7 @@
     "setup": "tsx src/setup-oauth.ts",
     "test:auth": "tsx src/test-auth.ts",
     "test:balance": "tsx src/test-balance.ts",
-    "test": "tsc && node --test test/range-and-input.test.mjs test/schema.test.mjs"
+    "test": "tsc && node --test test/range-and-input.test.mjs test/schema.test.mjs test/sign-in.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
