@@ -43,7 +43,8 @@ api.kontist.com/api/graphql
 
 Auth is OAuth2 with a one-time interactive consent that yields a long-lived refresh token. Only
 that refresh token goes in `.env`. Access tokens are fetched on demand, cached in
-`.tokens-cache.json` and refreshed when they expire, so the interactive flow runs exactly once.
+`.tokens-cache.json` and refreshed when they expire. The interactive flow runs again only when the
+refresh token itself has expired or was revoked.
 
 ## Run it
 
