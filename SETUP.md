@@ -40,10 +40,10 @@ Then run the helper script:
 npm run setup
 ```
 
-It starts a local server on `:8765`, opens the browser at the authorize URL, captures the callback
-code, exchanges it, waits for the MFA push to be confirmed on the Kontist mobile app, then prints
-the confirmed refresh token. The mobile app has to be installed and logged in, because the refresh
-token is only issued after that push is approved.
+It listens on port 8765 of this computer only, opens the browser at the authorize URL, takes the
+callback that belongs to this sign-in, exchanges its code, waits for the MFA push to be confirmed on
+the Kontist mobile app, then prints the confirmed refresh token. The mobile app has to be installed
+and logged in, because the refresh token is only issued after that push is approved.
 
 If the browser does not open, visit the URL the script prints. If port 8765 is taken, set
 `OAUTH_CALLBACK_PORT` in `.env` and register the same port in the redirect URI of step 2.

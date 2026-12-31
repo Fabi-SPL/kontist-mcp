@@ -53,7 +53,7 @@ cp .env.example .env        # client id, client secret
 npm run setup               # one-time OAuth consent, prints the refresh token to paste into .env
 npm run test:auth           # confirms the token works
 npm run build
-npm test                    # offline: builds, then runs the server against a stand-in endpoint
+npm test                    # offline: builds, then runs the server and the sign in against stand-ins
 ```
 
 Then register it with your MCP client, pointing at `dist/index.js`. Full walkthrough including the
@@ -72,14 +72,17 @@ token is only issued after an MFA push is confirmed on the phone.
 - **Read-mostly by design.** The only write is the annotation field. Transfers are deliberately not
   exposed, even though the API supports them and the `transfers` scope exists, because an agent
   that can move money is a bad idea.
-- **Checked live only at the sign in.** The OAuth2 flow has run against the live account. The
+- **Checked live only at the sign in.** The OAuth2 flow has run against the live account. The part
+  that waits for the browser was rewritten after that, and has run against a stand-in only. The
   tools are tested offline, not against live data: `npm test` checks every query against the
   schema Kontist publishes in its own SDK (the `kontist` package on npm).
 - **Offline tests.** `test/schema.test.mjs` rebuilds the GraphQL schema from the types Kontist ships
   in its SDK and fails when any tool sends a query that schema refuses, sends no query at all, or
   answers a refused sign in (401) with anything but an error. `test/range-and-input.test.mjs` runs
   the built server against a stand-in GraphQL endpoint on 127.0.0.1: date ranges older than the newest page, the input checks, and no call to Kontist or
-  its token endpoint. Beyond that, two smoke scripts, `test:auth` and `test:balance`.
+  its token endpoint. `test/sign-in.test.mjs` runs the helper behind `npm run setup` against a stand-in
+  bank: a request that does not belong to the sign in is turned away, and the login still goes through.
+  Beyond that, two smoke scripts, `test:auth` and `test:balance`.
 - **Single account, bounded reads.** No multi-account handling. A date filter pages through at
   most 5000 transactions per call; a longer range comes back with `complete: false` and a warning.
 
