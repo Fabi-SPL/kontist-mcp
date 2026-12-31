@@ -7,4 +7,4 @@ dist/
 .tokens-cache.json
 .env*
 !.env.example
-.test-run/
+.test-run*/
